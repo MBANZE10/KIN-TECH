@@ -1,0 +1,20 @@
+<div class="page-heading"><div><div class="eyebrow">CONTRÔLE D’ACCÈS</div><h1>Utilisateurs & rôles</h1><p>Créez les comptes et attribuez des rôles appliqués côté serveur.</p></div><span class="heading-stat"><i class="bi bi-shield-lock"></i> Accès par permissions</span></div>
+<% if (can('users.write')) { %>
+  <section class="panel create-user-panel"><div class="panel-heading"><div><h2 class="panel-title">Nouvel utilisateur</h2><span class="panel-subtitle">Mot de passe initial de 12 caractères minimum.</span></div><span class="metric-icon metric-indigo"><i class="bi bi-person-plus"></i></span></div>
+    <form method="post" action="/users" class="row g-3 align-items-end"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="col-md-3"><label class="form-label">Nom complet</label><input class="form-control" name="name" maxlength="120" required></div>
+      <div class="col-md-3"><label class="form-label">E-mail</label><input class="form-control" type="email" name="email" maxlength="190" required></div>
+      <div class="col-md-3"><label class="form-label">Mot de passe initial</label><input class="form-control" type="password" name="password" minlength="12" maxlength="128" required></div>
+      <div class="col-md-2"><label class="form-label">Rôle</label><select class="form-select" name="roleId" required><option value="">Choisir…</option><% roles.forEach((role) => { %><option value="<%= role.id %>"><%= role.label %></option><% }); %></select></div>
+      <div class="col-md-1 d-grid"><button class="btn btn-primary" aria-label="Créer utilisateur"><i class="bi bi-plus-lg"></i></button></div>
+    </form>
+  </section>
+<% } %>
+<section class="panel table-panel"><div class="table-toolbar"><div><h2 class="panel-title">Comptes utilisateurs</h2><span class="panel-subtitle"><%= users.length %> compte(s) enregistré(s)</span></div><div class="table-search"><i class="bi bi-search"></i><input class="form-control form-control-sm" type="search" placeholder="Rechercher…" data-table-search></div></div>
+  <div class="table-responsive"><table class="table data-table align-middle mb-0" data-filter-table><thead><tr><th>Utilisateur</th><th>Adresse e-mail</th><th>Rôle(s)</th><th>Dernière connexion</th><th>Statut</th><th class="text-end">Action</th></tr></thead><tbody>
+    <% users.forEach((user) => { %><tr><td><div class="user-table-cell"><span class="avatar"><%= user.name.slice(0, 1).toUpperCase() %></span><strong><%= user.name %></strong></div></td><td><%= user.email %></td><td><% (user.roles || '').split(', ').filter(Boolean).forEach((role) => { %><span class="role-chip"><%= role %></span><% }); %></td><td><%= user.last_login_at ? formatDate(user.last_login_at) : 'Jamais' %></td><td><span class="status-pill <%= user.is_active ? 'status-success' : 'status-muted' %>"><%= user.is_active ? 'Actif' : 'Désactivé' %></span></td><td class="text-end">
+      <% if (can('users.write') && user.id !== currentUser.id) { %><form method="post" action="/users/<%= user.id %>/status" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="active" value="<%= user.is_active ? '0' : '1' %>"><button class="btn btn-sm <%= user.is_active ? 'btn-outline-danger' : 'btn-outline-success' %>"><%= user.is_active ? 'Désactiver' : 'Activer' %></button></form><% } else { %><span class="text-muted">—</span><% } %>
+    </td></tr><% }); %>
+    <% if (!users.length) { %><tr><td colspan="6" class="empty-table">Aucun utilisateur.</td></tr><% } %>
+  </tbody></table></div>
+</section>

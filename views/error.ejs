@@ -1,0 +1,7 @@
+<div class="empty-state error-state">
+  <div class="empty-icon"><i class="bi bi-shield-exclamation"></i></div>
+  <div class="eyebrow">ERREUR <%= status || 500 %></div>
+  <h1><%= title %></h1>
+  <p><%= message %></p>
+  <a class="btn btn-primary" href="<%= currentUser ? '/' : '/login' %>"><i class="bi bi-arrow-left me-2"></i>Retourner à l’application</a>
+</div>

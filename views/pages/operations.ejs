@@ -1,0 +1,158 @@
+<%
+  const statusLabels = {
+    ordered: 'Commandée', partially_received: 'Partiellement reçue', received: 'Réceptionnée', cancelled: 'Annulée',
+    sent: 'Envoyé', accepted: 'Accepté', rejected: 'Refusé', expired: 'Expiré', converted: 'Converti',
+    confirmed: 'Confirmée', partially_delivered: 'Partiellement livrée', delivered: 'Livrée',
+    issued: 'Émise', partial: 'Partiellement payée', paid: 'Payée',
+    receipt: 'Réception', delivery: 'Livraison', adjustment: 'Ajustement'
+  };
+  const statusClass = (status) => ['received','accepted','converted','delivered','paid'].includes(status) ? 'status-success'
+    : ['partially_received','partially_delivered','partial'].includes(status) ? 'status-warning'
+    : ['cancelled','rejected','expired'].includes(status) ? 'status-muted' : 'status-info';
+  const itemRows = (index, productList, costField) => productList;
+%>
+<div class="page-heading">
+  <div>
+    <div class="eyebrow"><%= module === 'stock' ? 'INVENTAIRE' : module === 'invoices' ? 'FINANCE' : module === 'purchases' ? 'APPROVISIONNEMENT' : 'CYCLE COMMERCIAL' %></div>
+    <h1><%= title %></h1>
+    <p>
+      <% if (module === 'purchases') { %>Commandes fournisseur, suivi des réceptions et entrées de stock.<% } %>
+      <% if (module === 'quotes') { %>Préparez vos offres, faites-les accepter puis convertissez-les en commandes.<% } %>
+      <% if (module === 'orders') { %>Suivez les commandes client, les reliquats et les bons de livraison.<% } %>
+      <% if (module === 'invoices') { %>Facturation des quantités livrées et suivi des paiements.<% } %>
+      <% if (module === 'stock') { %>Soldes réels, traçabilité des mouvements et ajustements contrôlés.<% } %>
+    </p>
+  </div>
+  <% if (module === 'purchases') { %><span class="heading-stat"><i class="bi bi-arrow-down-circle"></i> <%= orders.filter((item) => item.status !== 'received' && item.status !== 'cancelled').length %> réceptions attendues</span><% } %>
+  <% if (module === 'orders') { %><span class="heading-stat"><i class="bi bi-box-seam"></i> <%= orders.filter((item) => item.status !== 'delivered' && item.status !== 'cancelled').length %> commandes ouvertes</span><% } %>
+</div>
+
+<% if (module === 'purchases') { %>
+  <% if (can('purchases.write')) { %>
+    <details class="panel create-panel" open>
+      <summary class="create-summary"><span class="summary-icon"><i class="bi bi-plus-lg"></i></span><span><strong>Créer une commande fournisseur</strong><small>La réception augmentera le stock par transaction.</small></span><i class="bi bi-chevron-down ms-auto"></i></summary>
+      <form method="post" action="/purchases" class="create-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="row g-3">
+          <div class="col-md-5"><label class="form-label">Fournisseur</label><select class="form-select" name="supplierId" required><option value="">Choisir un fournisseur…</option><% suppliers.forEach((supplier) => { %><option value="<%= supplier.id %>"><%= supplier.name %></option><% }); %></select></div>
+          <div class="col-md-3"><label class="form-label">Date attendue</label><input class="form-control" type="date" name="expectedDate"></div>
+          <div class="col-md-4"><label class="form-label">Note</label><input class="form-control" name="notes" maxlength="500" placeholder="Référence ou consigne"></div>
+        </div>
+        <div class="line-entry-list mt-3">
+          <% [0,1,2].forEach((index) => { %>
+            <div class="line-entry">
+              <span class="line-index"><%= String(index + 1).padStart(2, '0') %></span>
+              <select class="form-select line-product" name="items[<%= index %>][productId]" data-price-target="purchase-price-<%= index %>">
+                <option value="">Choisir un produit…</option><% products.forEach((product) => { %><option value="<%= product.id %>" data-price="<%= product.purchase_price %>"><%= product.sku %> · <%= product.name %></option><% }); %>
+              </select>
+              <input class="form-control line-qty" name="items[<%= index %>][quantity]" type="number" step="0.001" min="0.001" placeholder="Qté">
+              <div class="input-group line-price"><span class="input-group-text"><%= currency %></span><input id="purchase-price-<%= index %>" class="form-control" name="items[<%= index %>][unitCost]" type="number" step="0.01" min="0.01" placeholder="Coût unitaire"></div>
+            </div>
+          <% }); %>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-3"><span class="form-hint"><i class="bi bi-info-circle me-1"></i> Les lignes laissées vides sont ignorées.</span><button class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Créer la commande</button></div>
+      </form>
+    </details>
+  <% } %>
+  <section class="panel table-panel">
+    <div class="table-toolbar"><div><h2 class="panel-title">Commandes fournisseurs</h2><span class="panel-subtitle">Réceptions mises à jour dans l’historique de stock</span></div><div class="table-search"><i class="bi bi-search"></i><input class="form-control form-control-sm" type="search" placeholder="Rechercher…" data-table-search></div></div>
+    <div class="table-responsive"><table class="table data-table align-middle mb-0" data-filter-table>
+      <thead><tr><th>Référence</th><th>Fournisseur</th><th>Date</th><th>État</th><th class="text-end">Total</th><th class="text-end">Détails</th></tr></thead>
+      <tbody><% orders.forEach((order) => { %>
+        <tr><td><strong class="ref-cell"><%= order.number %></strong></td><td><%= order.supplier_name %></td><td><%= formatDate(order.order_date) %></td><td><span class="status-pill <%= statusClass(order.status) %>"><%= statusLabels[order.status] || order.status %></span></td><td class="text-end money-cell"><%= formatMoney(order.total) %></td><td class="text-end"><details class="row-action-details"><summary class="text-link">Articles <i class="bi bi-chevron-down"></i></summary><div class="row-edit-popover wide-popover">
+          <% if (can('purchases.write') && !['received','cancelled'].includes(order.status)) { %>
+            <form action="/purchases/<%= order.id %>/receive" method="post">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="detail-caption">Quantités à réceptionner <span>Les reliquats sont automatiquement contrôlés.</span></div>
+              <% order.items.forEach((item, index) => { const remaining = Number(item.quantity) - Number(item.received_qty); %>
+                <div class="detail-line"><span><strong><%= item.product_name %></strong><small><%= item.sku %> · reçu <%= Number(item.received_qty).toLocaleString('fr-FR') %> / <%= Number(item.quantity).toLocaleString('fr-FR') %></small></span><input class="form-control form-control-sm" name="items[<%= index %>][purchaseOrderItemId]" type="hidden" value="<%= item.id %>"><input class="form-control form-control-sm detail-qty" name="items[<%= index %>][quantity]" type="number" step="0.001" min="0" max="<%= remaining %>" value="<%= remaining > 0 ? remaining : '' %>" placeholder="Qté"></div>
+              <% }); %>
+              <div class="d-flex justify-content-end mt-2"><button class="btn btn-sm btn-primary">Enregistrer la réception</button></div>
+            </form>
+          <% } else { %><div class="detail-caption">Lignes de commande</div><% order.items.forEach((item) => { %><div class="detail-line"><span><strong><%= item.product_name %></strong><small><%= item.sku %></small></span><span class="detail-value"><%= Number(item.received_qty).toLocaleString('fr-FR') %> / <%= Number(item.quantity).toLocaleString('fr-FR') %></span></div><% }); %><% } %>
+        </div></details></td></tr>
+      <% }); %>
+      <% if (!orders.length) { %><tr><td colspan="6" class="empty-table">Aucune commande fournisseur enregistrée.</td></tr><% } %></tbody>
+    </table></div>
+  </section>
+<% } %>
+
+<% if (module === 'quotes') { %>
+  <% if (can('sales.write')) { %>
+    <details class="panel create-panel">
+      <summary class="create-summary"><span class="summary-icon"><i class="bi bi-plus-lg"></i></span><span><strong>Créer un devis</strong><small>Les prix sont repris du catalogue actif.</small></span><i class="bi bi-chevron-down ms-auto"></i></summary>
+      <form method="post" action="/quotes" class="create-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="row g-3"><div class="col-md-5"><label class="form-label">Client</label><select class="form-select" name="clientId" required><option value="">Choisir un client…</option><% clients.forEach((client) => { %><option value="<%= client.id %>"><%= client.name %></option><% }); %></select></div><div class="col-md-3"><label class="form-label">Valide jusqu’au</label><input class="form-control" type="date" name="validUntil"></div><div class="col-md-4"><label class="form-label">Note</label><input class="form-control" name="notes" maxlength="500"></div></div>
+        <div class="line-entry-list mt-3"><% [0,1,2].forEach((index) => { %><div class="line-entry"><span class="line-index"><%= String(index + 1).padStart(2, '0') %></span><select class="form-select line-product" name="items[<%= index %>][productId]"><option value="">Choisir un produit…</option><% products.forEach((product) => { %><option value="<%= product.id %>"><%= product.sku %> · <%= product.name %> — <%= formatMoney(product.sale_price) %></option><% }); %></select><input class="form-control line-qty" name="items[<%= index %>][quantity]" type="number" step="0.001" min="0.001" placeholder="Qté"></div><% }); %></div>
+        <div class="d-flex justify-content-between align-items-center mt-3"><span class="form-hint"><i class="bi bi-info-circle me-1"></i> TVA calculée à partir des paramètres produit.</span><button class="btn btn-primary"><i class="bi bi-file-earmark-plus me-1"></i> Créer le devis</button></div>
+      </form>
+    </details>
+  <% } %>
+  <section class="panel table-panel"><div class="table-toolbar"><div><h2 class="panel-title">Devis clients</h2><span class="panel-subtitle">Acceptation puis conversion en commande</span></div><div class="table-search"><i class="bi bi-search"></i><input class="form-control form-control-sm" type="search" placeholder="Rechercher…" data-table-search></div></div>
+    <div class="table-responsive"><table class="table data-table align-middle mb-0" data-filter-table><thead><tr><th>Référence</th><th>Client</th><th>Créé le</th><th>Validité</th><th>Statut</th><th class="text-end">Total TTC</th><th class="text-end">Actions</th></tr></thead><tbody>
+      <% quotes.forEach((quote) => { %><tr><td><strong class="ref-cell"><%= quote.number %></strong></td><td><%= quote.client_name %></td><td><%= formatDate(quote.created_at) %></td><td><%= formatDate(quote.valid_until) %></td><td><span class="status-pill <%= statusClass(quote.status) %>"><%= statusLabels[quote.status] || quote.status %></span></td><td class="text-end money-cell"><%= formatMoney(quote.total) %></td><td class="text-end"><details class="row-action-details"><summary class="text-link">Voir <i class="bi bi-chevron-down"></i></summary><div class="row-edit-popover wide-popover"><div class="detail-caption">Détail du devis <span><%= quote.items.length %> ligne(s)</span></div><% quote.items.forEach((item) => { %><div class="detail-line"><span><strong><%= item.product_name %></strong><small><%= item.sku %> · <%= Number(item.quantity).toLocaleString('fr-FR') %> × <%= formatMoney(item.unit_price) %></small></span><b><%= formatMoney(item.line_total) %></b></div><% }); %>
+        <% if (can('sales.write') && quote.status === 'sent') { %><form class="detail-action-form" method="post" action="/quotes/<%= quote.id %>/accept"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-check2-circle me-1"></i>Marquer accepté</button></form><% } %>
+        <% if (can('sales.write') && ['sent','accepted'].includes(quote.status)) { %><form class="detail-action-form" method="post" action="/quotes/<%= quote.id %>/convert"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-primary"><i class="bi bi-arrow-repeat me-1"></i>Convertir en commande</button></form><% } %>
+      </div></details></td></tr><% }); %>
+      <% if (!quotes.length) { %><tr><td colspan="7" class="empty-table">Aucun devis enregistré.</td></tr><% } %>
+    </tbody></table></div>
+  </section>
+<% } %>
+
+<% if (module === 'orders') { %>
+  <section class="panel table-panel"><div class="table-toolbar"><div><h2 class="panel-title">Commandes clients</h2><span class="panel-subtitle">Livraisons partielles autorisées · stock vérifié au moment de l’opération</span></div><div class="table-search"><i class="bi bi-search"></i><input class="form-control form-control-sm" type="search" placeholder="Rechercher…" data-table-search></div></div>
+    <div class="table-responsive"><table class="table data-table align-middle mb-0" data-filter-table><thead><tr><th>Référence</th><th>Client</th><th>Date</th><th>État</th><th class="text-end">Montant</th><th class="text-end">Actions</th></tr></thead><tbody>
+      <% orders.forEach((order) => { const remainingLines = order.items.filter((item) => Number(item.delivered_qty) < Number(item.quantity)); const invoiceReady = order.items.some((item) => Number(item.delivered_qty) > Number(item.invoiced_qty)); %>
+      <tr><td><strong class="ref-cell"><%= order.number %></strong></td><td><%= order.client_name %></td><td><%= formatDate(order.order_date) %></td><td><span class="status-pill <%= statusClass(order.status) %>"><%= statusLabels[order.status] || order.status %></span></td><td class="text-end money-cell"><%= formatMoney(order.total) %></td><td class="text-end"><details class="row-action-details"><summary class="text-link">Détails <i class="bi bi-chevron-down"></i></summary><div class="row-edit-popover wide-popover"><div class="detail-caption">Lignes de commande <span><%= order.items.length %> produit(s)</span></div>
+        <% order.items.forEach((item) => { %><div class="detail-line"><span><strong><%= item.product_name %></strong><small><%= item.sku %> · stock <%= Number(item.stock_qty).toLocaleString('fr-FR') %></small></span><span class="detail-value"><%= Number(item.delivered_qty).toLocaleString('fr-FR') %> / <%= Number(item.quantity).toLocaleString('fr-FR') %> livré</span></div><% }); %>
+        <% if (can('sales.write') && remainingLines.length && !['cancelled','delivered'].includes(order.status)) { %>
+          <form method="post" action="/orders/<%= order.id %>/deliver" class="detail-workflow-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><div class="detail-caption mt-3">Préparer une livraison</div>
+            <% remainingLines.forEach((item, index) => { const outstanding = Number(item.quantity) - Number(item.delivered_qty); const maxQty = Math.min(outstanding, Number(item.stock_qty)); %>
+              <div class="detail-line"><span><strong><%= item.product_name %></strong><small>À livrer : <%= outstanding.toLocaleString('fr-FR') %> · disponible : <%= Number(item.stock_qty).toLocaleString('fr-FR') %></small></span><input type="hidden" name="items[<%= index %>][salesOrderItemId]" value="<%= item.id %>"><input class="form-control form-control-sm detail-qty" name="items[<%= index %>][quantity]" type="number" step="0.001" min="0" max="<%= maxQty %>" value="<%= maxQty > 0 ? maxQty : '' %>" placeholder="Qté"></div>
+            <% }); %>
+            <div class="d-flex justify-content-end mt-2"><button class="btn btn-sm btn-primary"><i class="bi bi-truck me-1"></i>Enregistrer la livraison</button></div>
+          </form>
+        <% } %>
+        <% if (can('finance.write') && invoiceReady) { %><form class="detail-action-form" method="post" action="/orders/<%= order.id %>/invoice"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-receipt me-1"></i>Facturer les quantités livrées</button></form><% } %>
+      </div></details></td></tr>
+      <% }); %>
+      <% if (!orders.length) { %><tr><td colspan="6" class="empty-table">Aucune commande client enregistrée.</td></tr><% } %>
+    </tbody></table></div>
+  </section>
+<% } %>
+
+<% if (module === 'invoices') { %>
+  <section class="panel table-panel"><div class="table-toolbar"><div><h2 class="panel-title">Factures clients</h2><span class="panel-subtitle">Paiements enregistrés avec mise à jour atomique du solde</span></div><div class="table-search"><i class="bi bi-search"></i><input class="form-control form-control-sm" type="search" placeholder="Rechercher…" data-table-search></div></div>
+    <div class="table-responsive"><table class="table data-table align-middle mb-0" data-filter-table><thead><tr><th>Facture</th><th>Client</th><th>Date</th><th>Statut</th><th class="text-end">Total</th><th class="text-end">Payé</th><th class="text-end">Solde</th><th class="text-end">Action</th></tr></thead><tbody>
+      <% invoices.forEach((invoice) => { %><tr><td><strong class="ref-cell"><%= invoice.number %></strong><small class="d-block text-muted"><%= invoice.order_number || 'Facture libre' %></small></td><td><%= invoice.client_name %></td><td><%= formatDate(invoice.invoice_date) %></td><td><span class="status-pill <%= statusClass(invoice.status) %>"><%= statusLabels[invoice.status] || invoice.status %></span></td><td class="text-end money-cell"><%= formatMoney(invoice.total) %></td><td class="text-end"><%= formatMoney(invoice.amount_paid) %></td><td class="text-end <%= invoice.balance > 0 ? 'balance-open' : 'money-cell' %>"><%= formatMoney(invoice.balance) %></td><td class="text-end">
+        <% if (can('finance.write') && invoice.balance > 0 && invoice.status !== 'cancelled') { %><details class="row-action-details"><summary class="icon-action" title="Enregistrer un paiement"><i class="bi bi-cash-coin"></i></summary><div class="row-edit-popover payment-popover"><div class="popover-heading"><strong>Enregistrer un paiement</strong><span>Solde : <%= formatMoney(invoice.balance) %></span></div><form method="post" action="/invoices/<%= invoice.id %>/payments" class="row g-2"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><div class="col-6"><label class="form-label">Montant</label><input class="form-control form-control-sm" type="number" name="amount" step="0.01" min="0.01" max="<%= invoice.balance %>" required></div><div class="col-6"><label class="form-label">Mode</label><select class="form-select form-select-sm" name="method"><option value="mobile_money">Mobile money</option><option value="bank_transfer">Virement</option><option value="cash">Espèces</option><option value="card">Carte</option><option value="other">Autre</option></select></div><div class="col-12"><label class="form-label">Note</label><input class="form-control form-control-sm" name="note" maxlength="255"></div><div class="col-12"><button class="btn btn-sm btn-primary w-100">Confirmer le paiement</button></div></form><% if (invoice.payments.length) { %><div class="payment-history"><strong>Derniers paiements</strong><% invoice.payments.slice(0, 3).forEach((payment) => { %><span><%= payment.reference %> · <%= formatDate(payment.payment_date) %><b><%= formatMoney(payment.amount) %></b></span><% }); %></div><% } %></div></details><% } else { %><span class="text-muted">—</span><% } %>
+      </td></tr><% }); %>
+      <% if (!invoices.length) { %><tr><td colspan="8" class="empty-table">Aucune facture enregistrée.</td></tr><% } %>
+    </tbody></table></div>
+  </section>
+<% } %>
+
+<% if (module === 'stock') { %>
+  <% if (can('stock.write')) { %>
+    <section class="panel stock-adjust-panel">
+      <div class="panel-heading"><div><div class="eyebrow">AJUSTEMENT CONTRÔLÉ</div><h2 class="panel-title">Mouvement manuel</h2><span class="panel-subtitle">Chaque correction crée une entrée immuable dans l’historique.</span></div><span class="metric-icon metric-teal"><i class="bi bi-arrow-left-right"></i></span></div>
+      <form method="post" action="/stock/adjust" class="row g-3 align-items-end"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="col-lg-4"><label class="form-label">Produit</label><select class="form-select" name="productId" required><option value="">Choisir…</option><% products.forEach((product) => { %><option value="<%= product.id %>"><%= product.sku %> · <%= product.name %> (stock <%= Number(product.stock_qty).toLocaleString('fr-FR') %>)</option><% }); %></select></div>
+        <div class="col-md-4 col-lg-2"><label class="form-label">Opération</label><select class="form-select" name="direction"><option value="increase">Entrée</option><option value="decrease">Sortie</option></select></div>
+        <div class="col-md-4 col-lg-2"><label class="form-label">Quantité</label><input class="form-control" type="number" name="quantity" min="0.001" step="0.001" required></div>
+        <div class="col-md-8 col-lg-3"><label class="form-label">Motif obligatoire</label><input class="form-control" name="reason" maxlength="255" required placeholder="Inventaire, casse…"></div>
+        <div class="col-md-4 col-lg-1 d-grid"><button class="btn btn-primary" aria-label="Enregistrer"><i class="bi bi-check2"></i></button></div>
+      </form>
+    </section>
+  <% } %>
+  <div class="row g-3">
+    <div class="col-xl-5"><section class="panel table-panel"><div class="table-toolbar"><div><h2 class="panel-title">État du catalogue</h2><span class="panel-subtitle">Quantité disponible en temps réel</span></div></div><div class="stock-overview">
+      <% products.forEach((product) => { const isLow = Number(product.stock_qty) <= Number(product.min_stock); %><div class="stock-overview-row"><span class="stock-indicator <%= isLow ? 'stock-indicator-low' : '' %>"></span><span class="stock-product-name"><strong><%= product.name %></strong><small><%= product.sku %></small></span><span class="stock-level"><strong><%= Number(product.stock_qty).toLocaleString('fr-FR') %></strong><small><%= product.unit %></small></span></div><% }); %>
+    </div></section></div>
+    <div class="col-xl-7"><section class="panel table-panel"><div class="table-toolbar"><div><h2 class="panel-title">Mouvements récents</h2><span class="panel-subtitle">Réceptions, livraisons et corrections</span></div></div><div class="table-responsive"><table class="table data-table align-middle mb-0"><thead><tr><th>Date</th><th>Produit</th><th>Type</th><th class="text-end">Variation</th><th>Référence / motif</th><th>Agent</th></tr></thead><tbody>
+      <% movements.forEach((movement) => { %><tr><td><%= formatDate(movement.created_at) %></td><td><strong><%= movement.product_name %></strong><small class="d-block text-muted"><%= movement.sku %></small></td><td><span class="status-pill <%= movement.movement_type === 'receipt' ? 'status-success' : movement.movement_type === 'delivery' ? 'status-info' : 'status-warning' %>"><%= statusLabels[movement.movement_type] %></span></td><td class="text-end <%= Number(movement.quantity) > 0 ? 'quantity-in' : 'quantity-out' %>"><%= Number(movement.quantity) > 0 ? '+' : '' %><%= Number(movement.quantity).toLocaleString('fr-FR') %></td><td><%= movement.reason || '—' %></td><td><%= movement.user_name %></td></tr><% }); %>
+      <% if (!movements.length) { %><tr><td colspan="6" class="empty-table">Aucun mouvement enregistré.</td></tr><% } %>
+    </tbody></table></div></section></div>
+  </div>
+<% } %>

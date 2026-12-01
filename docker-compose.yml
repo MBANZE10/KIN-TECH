@@ -1,0 +1,41 @@
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-kintech-local-root-password}
+      MYSQL_DATABASE: ${DB_NAME:-kintech_erp}
+      MYSQL_USER: ${DB_USER:-kintech}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-kintech-local-password}
+    ports:
+      - "${DB_PORT:-3307}:3306"
+    volumes:
+      - kintech_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-kintech_erp}
+      DB_USER: ${DB_USER:-kintech}
+      DB_PASSWORD: ${DB_PASSWORD:-kintech-local-password}
+      SESSION_SECRET: ${SESSION_SECRET:-local-only-change-before-deployment}
+      COOKIE_SECURE: "false"
+      APP_CURRENCY: ${APP_CURRENCY:-USD}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-DemoAccess!2026}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    command: ["sh", "-c", "npm run setup && npm start"]
+volumes:
+  kintech_mysql:

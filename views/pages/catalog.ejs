@@ -1,0 +1,68 @@
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">RÉFÉRENTIEL</div>
+    <h1><%= title %></h1>
+    <p><%= definition.subtitle %></p>
+  </div>
+  <div class="heading-meta"><span class="meta-count"><%= rows.length %></span><span>enregistrement(s)</span></div>
+</div>
+
+<% if (can(definition.write)) { %>
+  <details class="panel create-panel">
+    <summary class="create-summary"><span class="summary-icon"><i class="bi bi-plus-lg"></i></span><span><strong>Ajouter <%= title.toLowerCase().replace(/s$/, '') %></strong><small>Saisissez les informations puis enregistrez.</small></span><i class="bi bi-chevron-down ms-auto"></i></summary>
+    <form action="/manage/<%= resource %>" method="post" class="row g-3 create-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <%- include('../partials/entity-fields', { fields: definition.fields, values: {}, options, formId: `create-${resource}` }) %>
+      <div class="col-12 d-flex justify-content-end"><button class="btn btn-primary"><i class="bi bi-check2 me-1"></i> Enregistrer</button></div>
+    </form>
+  </details>
+<% } %>
+
+<section class="panel table-panel">
+  <div class="table-toolbar">
+    <div><h2 class="panel-title">Liste des <%= title.toLowerCase() %></h2><span class="panel-subtitle">Données enregistrées dans la base de gestion</span></div>
+    <div class="table-search"><i class="bi bi-search"></i><input class="form-control form-control-sm" type="search" placeholder="Rechercher…" data-table-search></div>
+  </div>
+  <div class="table-responsive">
+    <table class="table data-table align-middle mb-0" data-filter-table>
+      <thead><tr><% definition.columns.forEach(([key, label]) => { %><th><%= label %></th><% }); %><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+      <% rows.forEach((row) => { %>
+        <tr>
+          <% definition.columns.forEach(([key]) => { %>
+            <td>
+              <% if (key === 'status') { %><span class="status-pill <%= row[key] === 'active' ? 'status-success' : 'status-muted' %>"><%= row[key] === 'active' ? 'Actif' : 'Inactif' %></span>
+              <% } else if (key === 'is_active') { %><span class="status-pill <%= row[key] ? 'status-success' : 'status-muted' %>"><%= row[key] ? 'Actif' : 'Inactif' %></span>
+              <% } else if (['purchase_price', 'sale_price'].includes(key)) { %><span class="money-cell"><%= formatMoney(row[key]) %></span>
+              <% } else if (key === 'stock_qty') { %><strong class="<%= Number(row.stock_qty) <= Number(row.min_stock) ? 'text-warning-emphasis' : '' %>"><%= Number(row[key]).toLocaleString('fr-FR') %></strong>
+              <% } else { %><%= row[key] || '—' %><% } %>
+            </td>
+          <% }); %>
+          <td class="text-end action-cell">
+            <% if (can(definition.write)) { %>
+              <details class="row-action-details">
+                <summary class="icon-action" title="Modifier"><i class="bi bi-pencil"></i></summary>
+                <div class="row-edit-popover">
+                  <div class="popover-heading"><strong>Modifier l’enregistrement</strong><span><%= row.name || row.sku || `#${row.id}` %></span></div>
+                  <form action="/manage/<%= resource %>/<%= row.id %>/update" method="post" class="row g-3">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <%- include('../partials/entity-fields', { fields: definition.fields, values: row, options, formId: `edit-${resource}-${row.id}` }) %>
+                    <div class="col-12 d-flex justify-content-between align-items-center">
+                      <button class="btn btn-sm btn-primary">Enregistrer</button>
+                      <button class="btn btn-sm btn-outline-danger" type="submit" form="delete-<%= resource %>-<%= row.id %>">Supprimer</button>
+                    </div>
+                  </form>
+                  <form id="delete-<%= resource %>-<%= row.id %>" action="/manage/<%= resource %>/<%= row.id %>/delete" method="post" data-confirm="Confirmer la suppression de cet enregistrement ?">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  </form>
+                </div>
+              </details>
+            <% } else { %><span class="text-muted">—</span><% } %>
+          </td>
+        </tr>
+      <% }); %>
+      <% if (!rows.length) { %><tr><td colspan="<%= definition.columns.length + 1 %>" class="empty-table">Aucun enregistrement pour le moment.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

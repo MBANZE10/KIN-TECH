@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Connexion · KIN-TECH SIG</title>
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="login-page">
+  <div class="login-brand">
+    <span class="brand-mark">K<span>.</span></span>
+    <div><strong>KIN-TECH</strong><small>DISTRIBUTION</small></div>
+  </div>
+  <main class="login-card">
+    <div class="login-kicker"><span class="status-pulse"></span> PORTAIL DE GESTION</div>
+    <h1>Bienvenue.</h1>
+    <p class="login-copy">Connectez-vous pour accéder à votre espace de travail.</p>
+    <% if (flash) { %>
+      <div class="alert alert-<%= flash.type %> py-2" role="alert"><%= flash.message %></div>
+    <% } %>
+    <form method="post" action="/login" autocomplete="on">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="next" value="<%= nextPath || '/' %>">
+      <div class="mb-3">
+        <label class="form-label" for="email">Adresse e-mail</label>
+        <div class="input-icon-wrap"><i class="bi bi-envelope"></i><input id="email" name="email" class="form-control" type="email" autocomplete="username" required autofocus placeholder="nom@kintech.demo"></div>
+      </div>
+      <div class="mb-4">
+        <label class="form-label" for="password">Mot de passe</label>
+        <div class="input-icon-wrap"><i class="bi bi-lock"></i><input id="password" name="password" class="form-control" type="password" autocomplete="current-password" required placeholder="••••••••••••"></div>
+      </div>
+      <button class="btn btn-primary w-100 login-submit" type="submit">Se connecter <i class="bi bi-arrow-right ms-2"></i></button>
+    </form>
+    <div class="login-security"><i class="bi bi-shield-lock"></i> Connexion sécurisée · Accès réservé</div>
+  </main>
+  <div class="login-footer">KIN-TECH DISTRIBUTION <span>·</span> SYSTÈME INTÉGRÉ DE GESTION</div>
+</body>
+</html>

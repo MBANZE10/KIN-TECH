@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title><%= title %> · KIN-TECH SIG</title>
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand-lockup" href="/">
+      <span class="brand-mark">K<span>.</span></span>
+      <span><strong>KIN-TECH</strong><small>DISTRIBUTION · SIG</small></span>
+    </a>
+    <div class="sidebar-label">ESPACE DE TRAVAIL</div>
+    <nav class="nav flex-column app-nav">
+      <% const menu = [
+        { href: '/dashboard', label: 'Vue générale', icon: 'bi-grid-1x2-fill', permission: 'dashboard.view', key: 'dashboard' },
+        { href: '/clients', label: 'Clients', icon: 'bi-people', permission: 'clients.read', key: 'clients' },
+        { href: '/suppliers', label: 'Fournisseurs', icon: 'bi-truck', permission: 'suppliers.read', key: 'suppliers' },
+        { href: '/categories', label: 'Catégories', icon: 'bi-collection', permission: 'catalog.read', key: 'categories' },
+        { href: '/products', label: 'Produits', icon: 'bi-box-seam', permission: 'catalog.read', key: 'products' },
+        { href: '/purchases', label: 'Achats & réceptions', icon: 'bi-box-arrow-in-down', permission: 'purchases.read', key: 'purchases' },
+        { href: '/quotes', label: 'Devis', icon: 'bi-file-earmark-text', permission: 'sales.read', key: 'quotes' },
+        { href: '/orders', label: 'Commandes clients', icon: 'bi-bag-check', permission: 'sales.read', key: 'orders' },
+        { href: '/stock', label: 'Stock', icon: 'bi-boxes', permission: 'stock.read', key: 'stock' },
+        { href: '/invoices', label: 'Factures & paiements', icon: 'bi-receipt', permission: 'finance.read', key: 'invoices' },
+        { href: '/reports', label: 'Rapports', icon: 'bi-bar-chart-line', permission: 'reports.read', key: 'reports' }
+      ]; %>
+      <% menu.forEach((item) => { if (can(item.permission)) { %>
+        <a class="nav-link <%= active === item.key ? 'active' : '' %>" href="<%= item.href %>">
+          <i class="bi <%= item.icon %>"></i><span><%= item.label %></span>
+        </a>
+      <% } }); %>
+    </nav>
+    <% if (can('users.read') || can('audit.read')) { %>
+      <div class="sidebar-label sidebar-label-lower">ADMINISTRATION</div>
+      <nav class="nav flex-column app-nav">
+        <% if (can('users.read')) { %><a class="nav-link <%= active === 'users' ? 'active' : '' %>" href="/users"><i class="bi bi-person-gear"></i><span>Utilisateurs & rôles</span></a><% } %>
+        <% if (can('audit.read')) { %><a class="nav-link <%= active === 'audit' ? 'active' : '' %>" href="/audit"><i class="bi bi-shield-check"></i><span>Journal d’audit</span></a><% } %>
+      </nav>
+    <% } %>
+    <div class="sidebar-footer">
+      <span class="status-pulse"></span>
+      <span><strong>Système opérationnel</strong><small>Base de données connectée</small></span>
+    </div>
+  </aside>
+  <main class="main-area">
+    <header class="topbar">
+      <div class="topbar-context">
+        <span class="eyebrow">KIN-TECH DISTRIBUTION</span>
+        <span class="context-divider">/</span>
+        <span class="context-current"><%= title %></span>
+      </div>
+      <div class="topbar-user">
+        <span class="topbar-date"><i class="bi bi-calendar3"></i> <%= new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date()) %></span>
+        <div class="user-chip">
+          <span class="avatar"><%= currentUser ? currentUser.name.slice(0, 1).toUpperCase() : 'K' %></span>
+          <span class="user-chip-name"><strong><%= currentUser ? currentUser.name : 'Invité' %></strong><small><%= currentUser ? currentUser.roles.join(' · ') : '' %></small></span>
+        </div>
+        <% if (currentUser) { %>
+          <form action="/logout" method="post" class="logout-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn-logout" aria-label="Se déconnecter" title="Se déconnecter"><i class="bi bi-box-arrow-right"></i></button>
+          </form>
+        <% } %>
+      </div>
+    </header>
+    <section class="page-content">
+      <% if (flash) { %>
+        <div class="alert alert-<%= flash.type %> alert-dismissible fade show flash-alert" role="alert">
+          <i class="bi <%= flash.type === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill' %> me-2"></i><%= flash.message %>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+        </div>
+      <% } %>
+      <%- body %>
+    </section>
+    <footer class="app-footer">
+      <span>© <%= new Date().getFullYear() %> KIN-TECH DISTRIBUTION</span>
+      <span>Système intégré de gestion <span class="footer-dot">·</span> v1.0</span>
+    </footer>
+  </main>
+</div>
+<script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

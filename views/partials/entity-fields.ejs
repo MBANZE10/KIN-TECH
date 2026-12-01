@@ -1,0 +1,28 @@
+<% fields.forEach((field) => {
+  const fieldValue = values && values[field.key] != null ? values[field.key] : (field.default || '');
+  const inputId = `${formId}-${field.key}`;
+  const fieldOptions = field.options || (field.optionsSource ? options[field.optionsSource] : []);
+%>
+  <div class="col-md-<%= field.type === 'textarea' ? '12' : '6' %>">
+    <% if (field.type === 'checkbox') { %>
+      <div class="form-check pt-3">
+        <input class="form-check-input" id="<%= inputId %>" type="checkbox" name="<%= field.key %>" value="1" <%= Number(fieldValue) ? 'checked' : '' %>>
+        <label class="form-check-label" for="<%= inputId %>"><%= field.label %></label>
+      </div>
+    <% } else { %>
+      <label class="form-label" for="<%= inputId %>"><%= field.label %><% if (field.required) { %><span class="required-mark"> *</span><% } %></label>
+      <% if (field.type === 'textarea') { %>
+        <textarea class="form-control" id="<%= inputId %>" name="<%= field.key %>" rows="2" <%= field.required ? 'required' : '' %>><%= fieldValue %></textarea>
+      <% } else if (field.type === 'select') { %>
+        <select class="form-select" id="<%= inputId %>" name="<%= field.key %>" <%= field.required ? 'required' : '' %>>
+          <option value="">Choisir…</option>
+          <% fieldOptions.forEach(([optionValue, optionLabel]) => { %>
+            <option value="<%= optionValue %>" <%= String(fieldValue) === String(optionValue) ? 'selected' : '' %>><%= optionLabel %></option>
+          <% }); %>
+        </select>
+      <% } else { %>
+        <input class="form-control" id="<%= inputId %>" name="<%= field.key %>" type="<%= field.type || 'text' %>" value="<%= fieldValue %>" <%= field.step ? `step="${field.step}"` : '' %> <%= field.min != null ? `min="${field.min}"` : '' %> <%= field.max != null ? `max="${field.max}"` : '' %> <%= field.required ? 'required' : '' %>>
+      <% } %>
+    <% } %>
+  </div>
+<% }); %>
